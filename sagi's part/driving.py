@@ -21,7 +21,7 @@ TURN_SPEED = 1  # 0 to 1. Slower turns slip less and lose fewer encoder steps.
 # Wheel matching: the wheel that is ahead is slowed by this fraction per step of lead.
 # Raise it if the vehicle still drifts, lower it if it wobbles. 0 turns it off.
 MATCH_GAIN = 0.01
-MIN_FACTOR = 0.5  # never slow a wheel below this fraction of its normal speed
+MIN_FACTOR = 0.6  # never slow a wheel below this fraction of its normal speed
 
 STALL_SECONDS = 0.5  # stop if either wheel doesn't move for this long
 
@@ -33,6 +33,7 @@ STALL_SECONDS = 0.5  # stop if either wheel doesn't move for this long
 # Measured points are saved here by the "cal" command:
 # {"forw": [[steps, amount], ...], "back": [...], "right": [...], "left": [...]}
 TABLE_FILE = Path(__file__).with_name("steps_table.json")
+
 
 
 def load_table():
@@ -92,6 +93,17 @@ class Vehicle:
         self.table = load_table()
 
     # ---------- continuous movement ----------
+
+    def brake(self, seconds=0.15):
+        """Short both motors so they stop at once instead of coasting."""
+
+        for motor, pwm in ((self.left_motor, self.left_pwm),
+                           (self.right_motor, self.right_pwm)):
+            pwm.value = 1
+            motor.forward_device.on()
+            motor.backward_device.on()
+        sleep(seconds)
+        self.stop()
 
     def forward(self):
         self.left_pwm.value = 1
@@ -177,7 +189,7 @@ class Vehicle:
                 self.left_motor.value = left_speed * (slow if lead > 0 else 1)
                 self.right_motor.value = right_speed * (slow if lead < 0 else 1)
         finally:
-            self.stop()  # also stops the motors on an error or Ctrl+C
+            self.brake()  # also stops the motors on an error or Ctrl+C
         return left, right
 
     # ---------- building the lookup table ----------
